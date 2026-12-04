@@ -281,7 +281,7 @@ body[data-view="archive"] form,body[data-view="archive"] .out,body[data-view="ar
     <p class="status" id="status" role="status"></p>
     <div class="actions">
       <button type="button" id="save" disabled>PDF speichern</button>
-      <button type="button" id="shareNow" hidden>Teilen</button>
+      <button type="button" id="share" class="ghost" hidden>Teilen</button>
       <button type="button" id="clear" class="ghost">Neue Honorarnote</button>
       <button type="button" id="reveal" class="ghost" hidden>Im Finder zeigen</button>
       <button type="button" id="perm" class="ghost" hidden>Berechtigungen öffnen</button>
@@ -327,6 +327,7 @@ body[data-view="archive"] form,body[data-view="archive"] .out,body[data-view="ar
       <button type="button" id="adup" class="ghost" disabled>Duplizieren</button>
       <button type="button" id="apdf" class="ghost" disabled>PDF speichern</button>
       <button type="button" id="acsv" class="ghost" disabled>Liste als CSV</button>
+      <button type="button" id="ashare" class="wide" hidden>Teilen</button>
       <button type="button" id="adel" class="ghost wide" disabled>Aus dem Archiv entfernen</button>
     </div>
   </div>
@@ -1932,7 +1933,12 @@ var LOGO={"gray512": "eNrt3X+QVlUdx/F77/PA8puAlsUQKkdIx4QMQSOySR2BRCtNwYZiRIqhHD
       else if(o.t==="logo"){if(logoImg.complete&&logoImg.naturalWidth)x.drawImage(logoImg,o.x,o.y,o.s,o.s);}
       else if(o.t==="dots"){x.save();x.strokeStyle="#000";x.lineWidth=.6;x.lineCap="round";x.setLineDash([.6,1.6]);x.beginPath();x.moveTo(o.x1,o.y);x.lineTo(o.x2,o.y);x.stroke();x.restore();}
       else if(o.t==="rule"){x.save();x.strokeStyle=rgb(o.color);x.lineWidth=o.w;x.beginPath();x.moveTo(o.x1,o.y);x.lineTo(o.x2,o.y);x.stroke();x.restore();}
-      else if(o.t==="qr"){x.fillStyle="#000";var n=o.m.length,m=o.s/n;for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(o.m[r][k])x.fillRect(o.x+k*m,o.y+r*m,m+.05,m+.05);}
+      else if(o.t==="qr"){
+        /* on screen every square of the code sits on whole pixels: same place and size as in the PDF, but with sharp edges, so a phone can scan the preview */
+        var n=o.m.length,m=o.s/n*s,qx=Math.round(o.x*s),qy=Math.round(o.y*s),e=[];for(var i=0;i<=n;i++)e.push(Math.round(i*m));
+        x.save();x.setTransform(1,0,0,1,0,0);x.fillStyle="#fff";x.fillRect(qx,qy,e[n],e[n]);x.fillStyle="#000";
+        for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(o.m[r][k])x.fillRect(qx+e[k],qy+e[r],e[k+1]-e[k],e[r+1]-e[r]);
+        x.restore();}
     });
   }
   function render(){
@@ -1967,6 +1973,9 @@ var LOGO={"gray512": "eNrt3X+QVlUdx/F77/PA8puAlsUQKkdIx4QMQSOySR2BRCtNwYZiRIqhHD
     function done(msg){status(msg);try{localStorage.setItem(LAST,d0.number);}catch(e){}showLast();
       var kv=JSON.parse(JSON.stringify(v));kv.lang=langs.length>1?"both":langs[0];keep(kv,d0,names.join(", "));}
     function viaDownload(){
+      if(downloads.saveMany)return downloads.saveMany(jobs.map(function(j){return {filename:j.name,data:new Blob([j.bytes],{type:"application/pdf"})};}))
+        .then(function(how){done((how==="shared"?"Geteilt: ":"Gespeichert als ")+names.join(" und ")+".");},
+          function(e){status((e&&e.code==="aborted")?"Nicht geteilt.":"Speichern hat nicht geklappt. Bitte noch einmal versuchen.",true);});
       var p=Promise.resolve();
       jobs.forEach(function(j){p=p.then(function(){return downloads.save({filename:j.name,data:new Blob([j.bytes],{type:"application/pdf"})});});});
       return p.then(function(){done("Gespeichert als "+names.join(" und ")+".");},
@@ -2147,8 +2156,8 @@ var LOGO={"gray512": "eNrt3X+QVlUdx/F77/PA8puAlsUQKkdIx4QMQSOySR2BRCtNwYZiRIqhHD
       desktop.fs.mkdir(folder(),{recursive:true}).then(function(){return desktop.fs.writeFile(path,text,"utf8");}).then(function(){
         lastPath=path;$("reveal").hidden=false;status("Liste gespeichert: "+path);
       },function(e){status("Die Liste konnte nicht gespeichert werden: "+S(e&&e.message||e),true);});
-    }else downloads.save({filename:name,data:new Blob([text],{type:"text/csv"})}).then(function(){status("Liste gespeichert als "+name+".");},
-      function(e){status((e&&e.code==="declined")?"Nicht gespeichert.":"Die Liste konnte nicht gespeichert werden.",true);});
+    }else downloads.save({filename:name,data:new Blob([text],{type:"text/csv"})}).then(function(how){status((how==="shared"?"Liste geteilt: ":"Liste gespeichert als ")+name+".");},
+      function(e){status((e&&e.code==="declined")?"Nicht gespeichert.":(e&&e.code==="aborted")?"Nicht geteilt.":"Die Liste konnte nicht gespeichert werden.",true);});
   });
   /* a recipient that was invoiced before: the address, UID and FN come back with the name */
   $("name").addEventListener("change",function(){
@@ -2193,29 +2202,42 @@ var LOGO={"gray512": "eNrt3X+QVlUdx/F77/PA8puAlsUQKkdIx4QMQSOySR2BRCtNwYZiRIqhHD
       b.onclick=function(){inst[open?"open":"request"]().then(show,function(){});};
     },function(){});
   }
-  /* iPhone home-screen app (GitHub Pages): no Claude, so PDFs and the CSV go out through the share sheet */
-  if(!(window.claude&&window.claude.use)){
-    var pend=[],pendT=null;
-    function asLinks(files){files.forEach(function(f){var u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);});}
-    function shareFiles(files,names){
-      return navigator.share({files:files}).then(function(){status("Erstellt: "+names+".");});
+  /* Outside Claude (for example the home-screen app on the iPhone) there is no window.claude: the files of one save action
+     are handed to the share sheet together; where files cannot be shared they are downloaded. Inside Claude this is never used. */
+  function shareFallback(){
+    var waiting=null;
+    function err(code){var e=new Error(code);e.code=code;return e;}
+    function showShare(on){$("share").hidden=!on;$("ashare").hidden=!on;}
+    function viaLinks(files){
+      files.forEach(function(f){var a=document.createElement("a"), url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.style.display="none";
+        document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(url);},4000);});
+      return Promise.resolve("downloaded");
     }
-    function flush(){
-      var files=pend, names=files.map(function(f){return f.name;}).join(" und "), can=false;pend=[];
-      try{can=!!(navigator.canShare&&navigator.canShare({files:files}));}catch(e){}
-      if(!can){asLinks(files);status("Erstellt: "+names+".");return;}
-      shareFiles(files,names).catch(function(e){
-        if(e&&e.name==="AbortError"){status("Nicht geteilt.",true);return;}
-        var b=$("shareNow");b.hidden=false;status(names+" ist fertig. Auf „Teilen“ tippen.");
-        b.onclick=function(){b.hidden=true;shareFiles(files,names).catch(function(e2){if(e2&&e2.name==="AbortError")status("Nicht geteilt.",true);else{asLinks(files);status("Erstellt: "+names+".");}});};
+    function share(files){
+      return navigator.share({files:files}).then(function(){return "shared";},function(e){
+        if(e&&e.name==="AbortError")throw err("aborted");
+        if(e&&e.name==="NotAllowedError")return new Promise(function(res,rej){      /* the tap has expired: wait for a tap on "Teilen" */
+          waiting={files:files,res:res,rej:rej};showShare(true);status("Bitte auf „Teilen“ tippen, um die Dateien zu sichern.");});
+        return viaLinks(files);
       });
     }
-    downloads={save:function(o){
-      var f;try{f=new File([o.data],o.filename,{type:o.data.type});}catch(e){f=o.data;try{f.name=o.filename;}catch(x){}}
-      pend.push(f);clearTimeout(pendT);pendT=setTimeout(flush,0);return Promise.resolve();
-    }};
-    render();renderArchive();
+    function again(){
+      if(!waiting)return;var w=waiting;waiting=null;showShare(false);
+      navigator.share({files:w.files}).then(function(){w.res("shared");},function(e){
+        if(e&&e.name==="AbortError")w.rej(err("aborted"));else viaLinks(w.files).then(w.res,w.rej);});
+    }
+    $("share").addEventListener("click",again);$("ashare").addEventListener("click",again);
+    function saveMany(list){
+      if(waiting){waiting.rej(err("aborted"));waiting=null;showShare(false);}
+      var files;
+      try{files=list.map(function(o){return new File([o.data],o.filename,{type:o.data.type||"application/octet-stream"});});}
+      catch(e){files=list.map(function(o){o.data.name=o.filename;return o.data;});return viaLinks(files);}
+      var can=false;try{can=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:files}));}catch(e){}
+      return can?share(files):viaLinks(files);
+    }
+    return {saveMany:saveMany,save:function(o){return saveMany([o]);}};
   }
+  if(!window.claude){downloads=shareFallback();render();renderArchive();}
   if(window.claude&&window.claude.use){
     window.claude.use("downloads").then(function(dl){if(dl){downloads=dl;render();renderArchive();}},function(){});
     window.claude.use("desktop").then(function(d){
@@ -2230,6 +2252,6 @@ var LOGO={"gray512": "eNrt3X+QVlUdx/F77/PA8puAlsUQKkdIx4QMQSOySR2BRCtNwYZiRIqhHD
   }
 })();
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'){var hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!window.__rl){window.__rl=1;location.reload();}});}</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){var hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!window.__rl){window.__rl=1;location.reload();}});}</script>
 </body>
 </html>
