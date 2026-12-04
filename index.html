@@ -2230,6 +2230,6 @@ var LOGO={"gray512": "eNrt3X+QVlUdx/F77/PA8puAlsUQKkdIx4QMQSOySR2BRCtNwYZiRIqhHD
   }
 })();
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){var hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!window.__rl){window.__rl=1;location.reload();}});}</script>
 </body>
 </html>
