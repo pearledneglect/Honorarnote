@@ -1590,7 +1590,7 @@ var HN = (function () {
       close: "Für Rückfragen stehen wir Ihnen selbstverständlich jederzeit gerne zur Verfügung.", regards: "Mit freundlichen Grüßen,",
       date: function (d) { return "Wien, " + d.day + ". " + MONTHS[d.month - 1] + " " + d.year; } },
     en: { title: "INVOICE", no: "No.: ", doc: "Invoice", file: "Invoice", sal: "Dear Sir or Madam,",
-      intro: "please find below our invoice for the consulting services rendered and the introduction made in connection with the matter stated.",
+      intro: "Please find below our invoice for the consulting services rendered and the introduction made in connection with the matter stated.",
       matter: "Matter:", period: "Service period:",
       claim: "In accordance with our agreement, we take the liberty of invoicing the following amount for the services rendered:",
       fee: "Fee", vat: "plus 20% VAT", total: "Total amount:",
@@ -1800,7 +1800,7 @@ var HN = (function () {
     });
     [[221, 239, 249, [["T", "+43 676 7621212"], ["E", "office@blackoak-solutions.com"], ["W", "https://blackoak-solutions.com"]]],
      [391, 424, 433, [["BANK", BANK.bank], ["IBAN", ibanF], ["BIC", BANK.bic]]],
-     [554, 578, 588, [["FN", SENDER.fn.replace(" ", "")], ["UID", SENDER.uid], ["HG", "Wien"]]]].forEach(function (col) {
+     [554, 578, 588, [["FN", SENDER.fn], ["UID", SENDER.uid], ["HG", "Wien"]]]].forEach(function (col) {
       col[3].forEach(function (it, i) {
         text(px(col[0]), FB[i], it[0], { size: fs, bold: true, color: FOOTB });
         text(px(col[1]) - 0.6, FB[i], "I", { size: fs, color: FOOT });
